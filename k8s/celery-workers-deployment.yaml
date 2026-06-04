@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-worker-default
+  labels:
+    app: celery-worker-default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: celery-worker-default
+  template:
+    metadata:
+      labels:
+        app: celery-worker-default
+    spec:
+      containers:
+        - name: celery-worker-default
+          image: doc_intel_pipeline-backend-api:latest
+          imagePullPolicy: IfNotPresent
+          command: ["celery", "-A", "app.tasks.celery_app", "worker", "-Q", "default", "--loglevel=info", "--concurrency=1"]
+          env:
+            - name: DATABASE_URL
+              value: postgresql://postgres:postgres@postgres:5432/doc_intel
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+            - name: SIMULATION_MODE
+              value: "True"
+            - name: UPLOAD_DIR
+              value: "/workspace/uploads"
+          volumeMounts:
+            - name: uploads-storage
+              mountPath: /workspace/uploads
+      volumes:
+        - name: uploads-storage
+          persistentVolumeClaim:
+            claimName: uploads-pvc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-worker-express
+  labels:
+    app: celery-worker-express
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: celery-worker-express
+  template:
+    metadata:
+      labels:
+        app: celery-worker-express
+    spec:
+      containers:
+        - name: celery-worker-express
+          image: doc_intel_pipeline-backend-api:latest
+          imagePullPolicy: IfNotPresent
+          command: ["celery", "-A", "app.tasks.celery_app", "worker", "-Q", "express", "--loglevel=info", "--concurrency=1"]
+          env:
+            - name: DATABASE_URL
+              value: postgresql://postgres:postgres@postgres:5432/doc_intel
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+            - name: SIMULATION_MODE
+              value: "True"
+            - name: UPLOAD_DIR
+              value: "/workspace/uploads"
+          volumeMounts:
+            - name: uploads-storage
+              mountPath: /workspace/uploads
+      volumes:
+        - name: uploads-storage
+          persistentVolumeClaim:
+            claimName: uploads-pvc

@@ -1,0 +1,131 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: docintel-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: doc_intel
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: docintel-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: docintel-backend-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/doc_intel
+      - REDIS_URL=redis://redis:6379/0
+      - UPLOAD_DIR=/workspace/uploads
+      - SIMULATION_MODE=True
+      - EXPRESS_QUEUE_TYPES=pan_card,invoice
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    volumes:
+      - ./backend/app:/workspace/app
+      - ./frontend:/workspace/frontend
+      - ./uploads:/workspace/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery-worker-default:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: docintel-celery-default
+    command: celery -A app.tasks.celery_app worker -Q default --loglevel=info --concurrency=1
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/doc_intel
+      - REDIS_URL=redis://redis:6379/0
+      - UPLOAD_DIR=/workspace/uploads
+      - SIMULATION_MODE=True
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    volumes:
+      - ./backend/app:/workspace/app
+      - ./frontend:/workspace/frontend
+      - ./uploads:/workspace/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery-worker-express:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: docintel-celery-express
+    command: celery -A app.tasks.celery_app worker -Q express --loglevel=info --concurrency=1
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/doc_intel
+      - REDIS_URL=redis://redis:6379/0
+      - UPLOAD_DIR=/workspace/uploads
+      - SIMULATION_MODE=True
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    volumes:
+      - ./backend/app:/workspace/app
+      - ./frontend:/workspace/frontend
+      - ./uploads:/workspace/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v2.45.0
+    container_name: docintel-prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    depends_on:
+      - backend-api
+
+  grafana:
+    image: grafana/grafana:10.0.0
+    container_name: docintel-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+    depends_on:
+      - prometheus
+
+volumes:
+  postgres_data:

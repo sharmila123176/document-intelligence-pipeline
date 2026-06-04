@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocIntel - Document Intelligence Pipeline</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=2">
+    <script src="app.js?v=2" defer></script>
+</head>
+
+<body class="dark-mode">
+    <!-- Ambient background nebula glow layers -->
+    <div class="bg-glow blob-1"></div>
+    <div class="bg-glow blob-2"></div>
+    <div class="bg-glow blob-3"></div>
+
+    <!-- Beautiful Glassmorphic Login / Register Container -->
+    <div id="login-container" class="login-viewport">
+        <div class="login-card glass">
+            <div class="brand" style="margin-bottom: 2rem; justify-content: center;">
+                <div class="logo-icon"></div>
+                <h2>Doc<span>Intel</span></h2>
+            </div>
+
+            <!-- Login Form -->
+            <form id="login-form" onsubmit="handleLogin(event)" class="auth-form active">
+                <h3>Welcome back</h3>
+                <p class="auth-subtitle">Ingest, analyze, and review documents autonomously.</p>
+
+                <div class="auth-alert error" id="login-error" style="display: none;"></div>
+
+                <div class="form-group-floating">
+                    <input type="text" id="login-username" required placeholder=" ">
+                    <label for="login-username">Username</label>
+                    <div class="input-focus-line"></div>
+                </div>
+
+                <div class="form-group-floating password-wrapper">
+                    <input type="password" id="login-password" required placeholder=" ">
+                    <label for="login-password">Password</label>
+                    <button type="button" class="password-toggle" onclick="togglePasswordVisibility('login-password')"
+                        tabindex="-1">
+                        <svg viewBox="0 0 24 24" class="icon">
+                            <path
+                                d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
+                        </svg>
+                    </button>
+                    <div class="input-focus-line"></div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-auth" id="btn-login-submit">
+                    <span class="btn-text">Sign In to Dashboard</span>
+                    <div class="auth-spinner" id="login-spinner" style="display: none;"></div>
+                </button>
+
+                <p class="auth-footer">Don't have an account? <a href="#" onclick="toggleAuthForm('register')">Sign
+                        Up</a></p>
+            </form>
+
+            <!-- Register Form -->
+            <form id="register-form" onsubmit="handleRegister(event)" class="auth-form">
+                <h3>Create account</h3>
+                <p class="auth-subtitle">Get started with the Document Intelligence Pipeline.</p>
+
+                <div class="auth-alert error" id="register-error" style="display: none;"></div>
+                <div class="auth-alert success" id="register-success" style="display: none;"></div>
+
+                <div class="form-group-floating">
+                    <input type="text" id="register-username" required placeholder=" ">
+                    <label for="register-username">Username</label>
+                    <div class="input-focus-line"></div>
+                </div>
+
+                <div class="form-group-floating password-wrapper">
+                    <input type="password" id="register-password" required placeholder=" ">
+                    <label for="register-password">Password</label>
+                    <button type="button" class="password-toggle"
+                        onclick="togglePasswordVisibility('register-password')" tabindex="-1">
+                        <svg viewBox="0 0 24 24" class="icon">
+                            <path
+                                d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
+                        </svg>
+                    </button>
+                    <div class="input-focus-line"></div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-auth" id="btn-register-submit">
+                    <span class="btn-text">Create Account</span>
+                    <div class="auth-spinner" id="register-spinner" style="display: none;"></div>
+                </button>
+
+                <p class="auth-footer">Already have an account? <a href="#" onclick="toggleAuthForm('login')">Sign
+                        In</a></p>
+            </form>
+        </div>
+    </div>
+
+    <div class="app-container" style="display: none;">
+
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar glass">
+            <div class="brand">
+                <div class="logo-icon"></div>
+                <h2>Doc<span>Intel</span></h2>
+            </div>
+
+            <nav class="nav-menu">
+                <button class="nav-btn active" id="btn-dashboard" onclick="switchView('dashboard')">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
+                    </svg>
+                    <span>Dashboard</span>
+                </button>
+                <button class="nav-btn" id="btn-upload" onclick="switchView('upload')">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path
+                            d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z" />
+                    </svg>
+                    <span>Document Portal</span>
+                </button>
+                <button class="nav-btn" id="btn-search" onclick="switchView('search')">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                    </svg>
+                    <span>Search Engine</span>
+                </button>
+                <button class="nav-btn" id="btn-review" onclick="switchView('review')">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path
+                            d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
+                    </svg>
+                    <span>Review Queue</span>
+                    <span class="badge" id="badge-review-count">0</span>
+                </button>
+                <button class="nav-btn" id="btn-rules" onclick="switchView('rules')">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path
+                            d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
+                    </svg>
+                    <span>Validation Rules</span>
+                </button>
+                <button class="nav-btn" id="btn-export" onclick="switchView('export')">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path
+                            d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" />
+                    </svg>
+                    <span>Export Webhooks</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer" style="position: relative;">
+                <div class="user-profile"
+                    style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div class="avatar" id="user-avatar">HI</div>
+                        <div class="user-details"
+                            style="max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <h4 id="user-name"
+                                style="font-size: 0.9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                Reviewer Lane</h4>
+                            <p id="user-role"
+                                style="font-size: 0.75rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                Human-in-the-loop</p>
+                        </div>
+                    </div>
+                    <button class="btn-logout" onclick="handleLogout()" title="Log out session"
+                        style="background: transparent; border: none; cursor: pointer; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; padding: 0.4rem; border-radius: 8px; transition: var(--transition-smooth); outline: none;">
+                        <svg class="icon" viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor;">
+                            <path
+                                d="M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.11 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <header class="top-bar">
+                <h1 id="view-title">Dashboard</h1>
+                <div class="system-status">
+                    <div class="status-indicator online"></div>
+                    <span>API Online</span>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <section id="view-dashboard" class="content-view active">
+                <div class="metrics-grid">
+                    <div class="metric-card glass">
+                        <div class="metric-info">
+                            <span class="metric-label">Accuracy Rate</span>
+                            <h3 class="metric-value" id="metric-accuracy">0.00%</h3>
+                        </div>
+                        <div class="metric-icon accuracy-icon"></div>
+                    </div>
+                    <div class="metric-card glass">
+                        <div class="metric-info">
+                            <span class="metric-label">Review Queue Depth</span>
+                            <h3 class="metric-value text-warning" id="metric-queue-depth">0</h3>
+                        </div>
+                        <div class="metric-icon queue-icon"></div>
+                    </div>
+                    <div class="metric-card glass">
+                        <div class="metric-info">
+                            <span class="metric-label">Processed (Hour)</span>
+                            <h3 class="metric-value" id="metric-throughput">0</h3>
+                        </div>
+                        <div class="metric-icon throughput-icon"></div>
+                    </div>
+                    <div class="metric-card glass">
+                        <div class="metric-info">
+                            <span class="metric-label">Avg. Latency</span>
+                            <h3 class="metric-value" id="metric-latency">0.00s</h3>
+                        </div>
+                        <div class="metric-icon latency-icon"></div>
+                    </div>
+                </div>
+
+                <div class="charts-row">
+                    <div class="chart-card glass">
+                        <h3>Pipeline Throughput (Last 12 Hours)</h3>
+                        <div class="svg-chart-container" id="throughput-chart">
+                            <!-- SVG lines drawn programmatically by JS -->
+                        </div>
+                    </div>
+
+                    <div class="chart-card glass">
+                        <h3>Rules & Field Confidence</h3>
+                        <div class="svg-chart-container" id="confidence-chart"
+                            style="height: 220px; overflow-y: auto; padding-right: 0.5rem;">
+                            <!-- Custom HTML bars drawn by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-details-row">
+                    <div class="details-card glass flex-2">
+                        <h3>Recently Processed Documents</h3>
+                        <div class="table-container">
+                            <table class="data-table" id="recent-docs-table">
+                                <thead>
+                                    <tr>
+                                        <th>Filename</th>
+                                        <th>Doc Type</th>
+                                        <th>Status</th>
+                                        <th>Processed At</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td colspan="5" class="text-center">Loading documents...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="details-card glass flex-1">
+                        <h3>Validation Error Types</h3>
+                        <div class="error-dist-container" id="error-dist-list">
+                            <!-- Populated programmatically -->
+                            <p class="text-center text-muted">No errors found.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Document Portal (Upload) View -->
+            <section id="view-upload" class="content-view">
+                <div class="upload-grid"
+                    style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 1.25rem; margin-bottom: 1.5rem; align-items: stretch;">
+                    <!-- Column 1: Ingestion Panel -->
+                    <div class="upload-panel glass"
+                        style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; height: 100%;">
+                        <div class="drop-zone" id="drop-zone" style="height: 160px; width: 100%; max-width: 100%;">
+                            <svg class="upload-icon" viewBox="0 0 24 24" style="width:36px; height:36px;">
+                                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+                            </svg>
+                            <h3 style="font-size:1rem;">Drag & drop files here</h3>
+                            <p style="font-size:0.75rem; margin:2px 0;">Supports PDFs, images, text, CSV, office docs
+                            </p>
+                            <input type="file" id="file-input" multiple accept="*" style="display:none;">
+                            <button class="btn btn-primary btn-sm"
+                                onclick="document.getElementById('file-input').click()">Browse Files</button>
+                        </div>
+
+                        <div class="upload-options" style="width: 100%; max-width: 100%;">
+                            <div class="form-group" style="margin-bottom: 0.75rem;">
+                                <label for="upload-doc-type" style="font-size:0.8rem;">Document Classification
+                                    Type:</label>
+                                <select id="upload-doc-type" class="form-control"
+                                    style="padding: 0.6rem 0.85rem; font-size: 0.85rem;">
+                                    <option value="generic">Generic Document</option>
+                                    <option value="invoice">Invoice / Bill</option>
+                                    <option value="pan_card">PAN Card (English + Hindi)</option>
+                                    <option value="image_analyzer">Image Action Analyzer</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-success" id="btn-upload-submit"
+                                style="width:100%; padding:0.6rem;">Start Processing Pipeline</button>
+                        </div>
+
+                        <!-- Real-time Batch Progress Status Widget -->
+                        <div
+                            style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.75rem; margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.4rem;">
+                            <label
+                                style="font-size:0.75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Active
+                                Processing Pipeline:</label>
+                            <div class="upload-list" id="upload-progress-list"
+                                style="margin-bottom: 0rem; max-height: 140px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem;">
+                                <p class="text-muted text-center"
+                                    style="padding: 0.75rem 0; font-size: 0.75rem; margin: 0;">No active batch. Ingest
+                                    files above.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Column 2: Extracted Results Card -->
+                    <div class="upload-status-card glass" id="extracted-results-card"
+                        style="margin: 0; padding: 1.5rem; display: flex; flex-direction: column; min-height: 380px;">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+                            <h3 style="margin: 0; font-size: 1.1rem;">Latest Extraction Results</h3>
+                            <div class="results-toggle" id="results-toggle-container"
+                                style="display: none; gap: 0.25rem;">
+                                <button class="btn btn-sm btn-secondary active" id="toggle-table-btn"
+                                    onclick="toggleUploadResultView('table')"
+                                    style="padding: 0.25rem 0.5rem; font-size: 0.75rem; border-radius: 6px;">Table</button>
+                                <button class="btn btn-sm btn-secondary" id="toggle-json-btn"
+                                    onclick="toggleUploadResultView('json')"
+                                    style="padding: 0.25rem 0.5rem; font-size: 0.75rem; border-radius: 6px;">JSON</button>
+                                <button class="btn btn-sm btn-secondary" id="toggle-text-btn"
+                                    onclick="toggleUploadResultView('text')"
+                                    style="padding: 0.25rem 0.5rem; font-size: 0.75rem; border-radius: 6px;">Extracted
+                                    Text</button>
+                            </div>
+                        </div>
+                        <div id="upload-extracted-results"
+                            style="margin-top: 1rem; display: flex; flex-direction: column; gap: 1rem; flex-grow: 1; justify-content: center; align-items: center;"
+                            class="text-muted">
+                            <svg class="icon" viewBox="0 0 24 24"
+                                style="width: 48px; height: 48px; fill: var(--text-muted); margin-bottom: 0.5rem;">
+                                <path
+                                    d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" />
+                            </svg>
+                            <p style="font-size:0.85rem; text-align:center;">Awaiting document ingestion to process
+                                extraction...</p>
+                        </div>
+                    </div>
+
+
+                </div>
+            </section>
+
+
+            <!-- Search Engine View -->
+            <section id="view-search" class="content-view">
+                <div class="search-panel-container glass" style="padding: 2rem; border-radius: 20px; margin-bottom: 2rem;">
+                    <h2 style="font-family: var(--font-heading); font-size: 1.4rem; font-weight: 600; margin-bottom: 0.5rem; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: inline-block;">AI Document Search Engine</h2>
+                    <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 1.5rem;">Search through all uploaded documents, matching raw extracted text and filenames in real-time.</p>
+                    
+                    <form onsubmit="handleSearchSubmit(event)" style="display: flex; flex-direction: column; gap: 1.25rem;">
+                        <div class="search-input-group" style="position: relative; display: flex; align-items: center; gap: 0.75rem; width: 100%;">
+                            <div style="position: relative; flex-grow: 1; display: flex; align-items: center;">
+                                <input type="text" id="search-query" class="form-control" placeholder="Search extracted text, names, values, or filenames (e.g. RAHUL, ACME, venkat)..." required style="width: 100%; padding-left: 2.75rem; height: 50px; font-size: 1rem; border-radius: 12px;">
+                                <svg class="icon" viewBox="0 0 24 24" style="position: absolute; left: 1rem; width: 20px; height: 20px; fill: var(--text-muted);">
+                                    <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                                </svg>
+                            </div>
+                            <button type="submit" class="btn btn-primary" style="height: 50px; padding: 0 2rem; border-radius: 12px;">Search</button>
+                        </div>
+
+                        <div class="search-filters-row" style="display: flex; flex-wrap: wrap; gap: 1.5rem; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 1.25rem;">
+                            <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+                                <label for="search-filter-doc-type" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">Classification Filter:</label>
+                                <select id="search-filter-doc-type" class="form-control" onchange="triggerSearch()" style="height: 40px; border-radius: 8px; font-size: 0.85rem;">
+                                    <option value="all">All Classifications</option>
+                                    <option value="generic">Generic Document</option>
+                                    <option value="invoice">Invoice / Bill</option>
+                                    <option value="pan_card">PAN Card</option>
+                                    <option value="image_analyzer">Image Action Analyzer</option>
+                                </select>
+                            </div>
+                            <!-- Hidden status filter to prevent JavaScript errors in triggerSearch -->
+                            <select id="search-filter-status" style="display: none;">
+                                <option value="all" selected>All</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="search-results-section" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <h3 style="font-family: var(--font-heading); font-size: 1.1rem; font-weight: 600;" id="search-results-title">Search Results</h3>
+                        <span id="search-results-count" class="text-muted" style="font-size: 0.85rem; font-weight: 500;">Enter a keyword above to start searching.</span>
+                    </div>
+
+                    <!-- AI Search Q&A Assistant synthesis card -->
+                    <div id="search-ai-answer-container" style="display: none; margin-bottom: 1.5rem;"></div>
+
+                    <div id="search-results-list" style="display: flex; flex-direction: column; gap: 1.25rem; margin-top: 0.5rem;">
+                        <!-- Match result cards will be rendered here dynamically -->
+                        <div class="text-center text-muted glass" style="padding: 4rem 2rem; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;">
+                            <svg class="icon" viewBox="0 0 24 24" style="width: 48px; height: 48px; fill: var(--text-muted);">
+                                <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                            </svg>
+                            <p style="font-size: 0.9rem; margin: 0;">Awaiting your search query.</p>
+                            <p style="font-size: 0.75rem; max-width: 320px; line-height: 1.4;">Try typing one word from your document's extracted text (like "RAHUL" or "ACME") and hit search to pull out the whole data.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+
+            <!-- Human Review Queue View -->
+            <section id="view-review" class="content-view">
+                <div class="details-card glass">
+                    <h3>Pending Human Reviews</h3>
+                    <p class="text-muted">Documents matching failed business validation rules or with field extractions
+                        containing low confidence scores (< 60%).</p>
+                            <div class="table-container" style="margin-top: 1.5rem;">
+                                <table class="data-table" id="review-queue-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Filename</th>
+                                            <th>Doc Type</th>
+                                            <th>Confidence Score Range</th>
+                                            <th>Failing Rules Count</th>
+                                            <th>Queued At</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td colspan="6" class="text-center">No reviews pending in the queue.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                </div>
+            </section>
+
+            <!-- Validation Rules Editor View -->
+            <section id="view-rules" class="content-view">
+                <div class="rules-editor-layout">
+                    <div class="details-card glass flex-1">
+                        <h3>Document Classifications</h3>
+                        <div class="list-selectors" id="rules-doc-types">
+                            <button class="selector-btn active" onclick="loadRulesSchema('invoice')">Invoice /
+                                Bill</button>
+                            <button class="selector-btn" onclick="loadRulesSchema('pan_card')">PAN Card
+                                (Bilingual)</button>
+                            <button class="selector-btn" onclick="loadRulesSchema('generic')">Generic Form</button>
+                            <button class="selector-btn" onclick="loadRulesSchema('image_analyzer')">Image Action
+                                Analyzer</button>
+                        </div>
+                    </div>
+
+                    <div class="details-card glass flex-2">
+                        <div class="rules-header">
+                            <h3 id="rules-editor-title">Rules Editor - Invoice</h3>
+                            <button class="btn btn-primary btn-sm" onclick="addNewRuleField()">+ Add Rule Field</button>
+                        </div>
+                        <form id="rules-editor-form" class="rules-form" onsubmit="saveRulesSchema(event)">
+                            <div class="rules-fields-list" id="rules-fields-container">
+                                <!-- Populated by JS -->
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-success">Save Validation Rule Schema</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Export / Webhooks Config View -->
+            <section id="view-export" class="content-view">
+                <div class="rules-editor-layout">
+                    <div class="details-card glass flex-1">
+                        <h3>Register New Webhook</h3>
+                        <form id="webhook-form" onsubmit="registerWebhook(event)" style="margin-top: 1.5rem;">
+                            <div class="form-group">
+                                <label for="webhook-url">Target Endpoint URL:</label>
+                                <input type="url" id="webhook-url" class="form-control"
+                                    placeholder="https://api.yourcompany.com/webhooks/docintel" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="webhook-secret">Signing Secret (HMAC-SHA256):</label>
+                                <input type="text" id="webhook-secret" class="form-control"
+                                    placeholder="Optional webhook security key">
+                            </div>
+                            <div class="form-group" style="margin-top: 0.75rem;">
+                                <label for="webhook-mapping">Output Field Mapping (JSON Dictionary):</label>
+                                <textarea id="webhook-mapping" class="form-control"
+                                    placeholder='{"full_name": "customer_name", "dob": "birthdate"}' rows="3"
+                                    style="font-family: monospace; font-size: 0.8rem;"></textarea>
+                                <small
+                                    style="display: block; font-size: 0.7rem; color: var(--text-muted); margin-top: 0.25rem;">Optional
+                                    JSON mapping to rename extracted keys for your webhook receiver.</small>
+                            </div>
+                            <button type="submit" class="btn btn-primary" style="margin-top: 1rem;">Save Webhook
+                                Configuration</button>
+                        </form>
+                    </div>
+
+                    <div class="details-card glass flex-2">
+                        <h3>Configured Webhook Endpoints</h3>
+                        <div class="table-container" style="margin-top: 1.5rem;">
+                            <table class="data-table" id="webhooks-table">
+                                <thead>
+                                    <tr>
+                                        <th>Target URL</th>
+                                        <th>Security Signing</th>
+                                        <th>Field Mapping</th>
+                                        <th>Status</th>
+                                        <th>Created At</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td colspan="5" class="text-center">No active webhooks configured.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+
+
+            <!-- Side-by-Side Extraction Visualizer & Review Screen -->
+            <section id="view-visualizer" class="content-view full-bleed-view">
+                <div class="visualizer-container">
+                    <!-- Left: Interactive Canvas Overlay -->
+                    <div class="canvas-panel glass">
+                        <div class="canvas-header">
+                            <span id="visualizer-filename">document.pdf</span>
+                            <div class="canvas-controls">
+                                <button class="btn btn-sm btn-icon" onclick="adjustZoom(1.2)" title="Zoom In">+</button>
+                                <button class="btn btn-sm btn-icon" onclick="adjustZoom(0.8)"
+                                    title="Zoom Out">-</button>
+                                <button class="btn btn-sm btn-icon" onclick="resetZoom()" title="Reset Zoom">⟲</button>
+                            </div>
+                        </div>
+                        <div class="canvas-viewport" id="canvas-viewport">
+                            <canvas id="document-canvas"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Right: Extracted fields Form with confidence sliders & corrections -->
+                    <div class="extraction-form-panel glass">
+                        <div class="extraction-form-header"
+                            style="flex-wrap: wrap; gap: 0.5rem; justify-content: space-between; align-items: center;">
+                            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                <h3 style="margin: 0;">Extracted Metadata</h3>
+                                <span class="doc-badge" id="visualizer-doc-badge">invoice</span>
+                            </div>
+                            <div class="results-toggle" id="visualizer-toggle-container"
+                                style="display: flex; gap: 0.25rem;">
+                                <button type="button" class="btn btn-sm btn-secondary active" id="toggle-fields-btn"
+                                    onclick="toggleVisualizerView('fields')"
+                                    style="padding: 0.25rem 0.5rem; font-size: 0.75rem; border-radius: 6px;">Fields</button>
+                                <button type="button" class="btn btn-sm btn-secondary" id="toggle-raw-text-btn"
+                                    onclick="toggleVisualizerView('text')"
+                                    style="padding: 0.25rem 0.5rem; font-size: 0.75rem; border-radius: 6px;">Raw
+                                    Text</button>
+                            </div>
+                        </div>
+
+                        <div class="extraction-errors-banner" id="visualizer-errors-banner" style="display:none;">
+                            <h4>Failed Business Rules:</h4>
+                            <ul id="visualizer-errors-list"></ul>
+                        </div>
+
+                        <form id="extraction-form" onsubmit="submitHumanReview(event)"
+                            style="display: flex; flex-direction: column; flex-grow: 1; overflow: hidden;">
+                            <div class="form-fields-container" id="extraction-fields-container">
+                                <!-- Populated dynamically by JS -->
+                            </div>
+                            <div id="visualizer-raw-text-container"
+                                style="display: none; flex-grow: 1; padding: 2rem; overflow-y: auto; background: rgba(0,0,0,0.2);">
+                                <div id="visualizer-raw-text"
+                                    style="font-family: inherit; font-size: 0.9rem; line-height: 1.6; color: #f8fafc; white-space: pre-wrap; word-break: break-word;">
+                                </div>
+                            </div>
+                            <div class="form-actions visualizer-actions">
+                                <button type="button" class="btn btn-secondary"
+                                    onclick="switchView('dashboard')">Back</button>
+                                <button type="button" class="btn btn-danger" onclick="cancelReviewAndClear()"
+                                    style="background-color: #ef4444; color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">Cancel</button>
+                                <button type="submit" class="btn btn-success flex-grow">Verify & Export Structured
+                                    Data</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+</body>
+
+</html>
