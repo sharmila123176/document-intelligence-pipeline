@@ -47,6 +47,56 @@ graph TD
 
 ---
 
+## 📂 Project Directory Structure
+
+```text
+document-intelligence-pipeline/
+├── backend/                       # FastAPI Backend Application
+│   ├── app/                       # Core backend application modules
+│   │   ├── rag/                   # RAG (Retrieval-Augmented Generation) engine files
+│   │   │   ├── chunking.py        # Text chunking algorithms
+│   │   │   ├── embeddings.py      # Vector embeddings generator
+│   │   │   ├── retrieval.py       # Context search & retrieval logic
+│   │   │   └── vector_store.py    # Vector database store interface
+│   │   ├── auth.py                # Reviewer login, JWT verification & registration
+│   │   ├── chat_api.py            # AI assistant Q&A conversational router
+│   │   ├── config.py              # Application environment configurations
+│   │   ├── database.py            # SQLAlchemy database models and initialization
+│   │   ├── main.py                # FastAPI main entrypoint and endpoint routes
+│   │   ├── ocr_engine.py          # Preprocessing, Bilingual OCR & Layout extraction
+│   │   ├── rules_engine.py        # Declarative schema rules validator (Cerberus)
+│   │   ├── schemas.py             # Pydantic schemas/request-response serializers
+│   │   ├── tasks.py               # Celery asynchronous worker tasks
+│   │   └── webhooks.py            # Webhook dispatch utility with HMAC signature
+│   ├── Dockerfile                 # Docker container instructions for backend/worker
+│   └── requirements.txt           # Python dependency file
+├── frontend/                      # SPA UI Application (Glassmorphic Interface)
+│   ├── app.js                     # Core frontend SPA interaction logic
+│   ├── index.html                 # Main interface markup file
+│   └── style.css                  # Custom styling (glassmorphic theme & layout)
+├── grafana/                       # Grafana dashboard configs
+│   ├── dashboards/                # JSON dashboard schemas
+│   └── provisioning/              # Datasource & dashboard provisioning
+├── k8s/                           # Kubernetes Deployment Manifests
+│   ├── backend-deployment.yaml    # Deployment config for FastAPI app
+│   ├── celery-workers-deployment.yaml # Deployment for celery task runner
+│   ├── hpa-celery-workers.yaml    # Horizontal Pod Autoscaling configurations
+│   ├── postgres-deployment.yaml   # Postgres database container definition
+│   └── redis-deployment.yaml      # Redis queue container definition
+├── terraform/                     # IaC Provisioning Scripts
+│   ├── main.tf                    # Main infra components
+│   ├── outputs.tf                 # Output state parameters
+│   └── variables.tf               # Terraform parameter definitions
+├── tests/                         # Automated test suite
+│   └── test_pipeline.py           # Integration test suite for processing & webhooks
+├── prometheus.yml                 # Prometheus target metrics config
+├── docker-compose.yml             # Orchestrates full containerized production stack
+├── .env                           # Configured environment variables (ignored in Git)
+└── README.md                      # Main system documentation & setup guide
+```
+
+---
+
 ## 🚀 Quick Start & Launch Guide
 
 Depending on your local system's resources, you can launch the pipeline using either **Local Quickstart Mode** (fast, zero-overhead SQLite, Celery in-process) or **Docker Compose Mode** (full production stack with Celery workers, Redis, PostgreSQL, Prometheus, and Grafana).
@@ -162,3 +212,54 @@ $env:PYTHONPATH="."
 python -m unittest ../tests/test_pipeline.py
 ```
 *Expected Output: All tests run and pass in under 2 seconds.*
+
+---
+
+## 🔌 API Routes Reference
+
+Below is a complete catalog of the API endpoints available in the Document Intelligence Pipeline backend:
+
+### 🔑 Authentication Endpoints
+| Method | Endpoint | Description | Auth Required |
+|:---|:---|:---|:---:|
+| `POST` | `/api/auth/register` | Register a new reviewer account | No |
+| `POST` | `/api/auth/login` | Authenticate reviewer & retrieve Bearer token | No |
+| `POST` | `/api/auth/logout` | Destroy active session token | Yes |
+| `GET` | `/api/auth/me` | Retrieve profile of currently authenticated user | Yes |
+
+### 📄 Document Ingestion & Management
+| Method | Endpoint | Description | Auth Required |
+|:---|:---|:---|:---:|
+| `POST` | `/api/documents/upload` | Upload multiple files (PDF/PNG/JPEG/TIFF). Dynamic routing to priority/default queues | Yes |
+| `GET` | `/api/documents` | Retrieve list of all documents (filter by `status` or `doc_type`) | Yes |
+| `GET` | `/api/documents/search` | Full-text query matching across files (uses query parameter `q`) | Yes |
+| `GET` | `/api/documents/{doc_id}` | Retrieve details, layout metadata, extraction fields & logs | Yes |
+| `GET` | `/api/documents/{doc_id}/file` | Fetch document image/file (renders PDF page 1, auto-serves deblurred image if generated) | Session token / Bearer |
+| `POST` | `/api/documents/{doc_id}/review` | Submit human correction changes & bypass schema validations | Yes |
+
+### 🛠️ Schema Validation & Webhooks
+| Method | Endpoint | Description | Auth Required |
+|:---|:---|:---|:---:|
+| `GET` | `/api/rules` | Fetch all active document validation rules | Yes |
+| `POST` | `/api/rules` | Add or update a Cerberus-based validation schema | Yes |
+| `GET` | `/api/webhooks` | Fetch list of active webhook dispatch targets | Yes |
+| `POST` | `/api/webhooks` | Create a new active webhook endpoint with HMAC secret mapping | Yes |
+
+### 📊 Observability, Export & Dashboard
+| Method | Endpoint | Description | Auth Required |
+|:---|:---|:---|:---:|
+| `GET` | `/api/dashboard/stats` | Retrieve live system-wide KPIs, throughput charts & accuracy rates | Yes |
+| `GET` | `/api/documents/{doc_id}/export/json` | Export finalized extraction data as structured JSON | Yes |
+| `GET` | `/api/documents/{doc_id}/export/csv` | Export finalized extraction data as a CSV stream | Yes |
+| `GET` | `/metrics` | Exposes Prometheus-compatible scraper metrics | No |
+| `GET` | `/api/status` | Quick healthcheck endpoint for pipeline online state | No |
+
+### 💬 Conversational RAG (AI Chat)
+| Method | Endpoint | Description | Auth Required |
+|:---|:---|:---|:---:|
+| `GET` | `/api/chat` | Retrieve the status of the Chat Assistant service | No |
+| `POST` | `/api/chat` | Submit natural language query to ask questions of ingested document contents | Yes |
+
+> [!NOTE]
+> All authenticated endpoints require the `Authorization` header with format `Bearer <token>` or a query parameter `token=<token>` (specifically for image sources inside standard HTML `<img>` elements).
+
