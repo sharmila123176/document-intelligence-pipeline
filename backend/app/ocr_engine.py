@@ -1200,6 +1200,11 @@ def _generate_simulated_pipeline(file_path: str, doc_type: str) -> Dict[str, Any
             location = "Cozy Living Room"
             action = "The cat is sleeping soundly curled up on a soft grey sofa."
             desc = "A beautiful indoor scene showing a fluffy tabby cat sleeping comfortably on a plush grey couch next to a decorative pillow."
+        elif any(k in filename.lower() for k in ["squirrel", "acorn", "autumn", "park"]):
+            subject = "Red Squirrel"
+            location = "Colorful Autumn Park"
+            action = "The red squirrel is gathering acorns on the ground."
+            desc = "A close-up photograph of a red squirrel sitting on the ground in a park filled with colorful autumn leaves. The squirrel is holding an acorn in its paws and preparing to eat it."
         elif any(k in filename.lower() for k in ["deer", "grazing", "shutterstock", "275421663", "animal", "nature"]):
             subject = "Two Spotted Deer"
             location = "Forest Glade"

@@ -67,6 +67,17 @@ def get_current_user_via_header_or_query(
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Filter out prometheus scraping logs to prevent terminal spam
+class EndpointFilter(logging.Filter):
+    def __init__(self, endpoint: str):
+        super().__init__()
+        self.endpoint = endpoint
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return self.endpoint not in record.getMessage()
+
+logging.getLogger("uvicorn.access").addFilter(EndpointFilter("/metrics"))
+
 # Initialize database
 init_db()
 
@@ -75,6 +86,16 @@ app = FastAPI(
     title=settings.PROJECT_NAME,
     description="End-to-End Document Intelligence Pipeline API"
 )
+
+@app.on_event("startup")
+def startup_event():
+    print("\n" + "="*80, flush=True)
+    print("[INFO] Document Intelligence Pipeline is ONLINE!", flush=True)
+    print("[INFO] Frontend SPA & Backend API: http://localhost:8000", flush=True)
+    print("[INFO] Backend API Docs (Swagger): http://localhost:8000/docs", flush=True)
+    print("[INFO] Grafana Dashboard:           http://localhost:3000", flush=True)
+    print("[INFO] Prometheus Console:         http://localhost:9090", flush=True)
+    print("="*80 + "\n", flush=True)
 
 app.include_router(chat_router)
 

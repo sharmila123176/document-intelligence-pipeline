@@ -226,17 +226,49 @@ def query_chat_assistant(
     doc_type = doc["doc_type"].upper()
     raw_text = doc.get("raw_text") or ""
     
-    if "address" in q_clean or "पता" in q_clean:
-        address_lines = []
-        for p in raw_text.split("\n"):
-            p_lower = p.lower()
-            if "address" in p_lower or "पता" in p_lower or "स्थायी" in p_lower:
-                address_lines.append(p.strip())
-        if address_lines:
-            response = f"Based on the document '{filename}' (Classification: {doc_type}):\n\n"
-            response += "\n".join(address_lines)
-            return {"response": response.strip()}
+    # Extract structured fields if available
+    fields = doc.get("extracted_data", {}).get("fields", {}) if doc.get("extracted_data") else {}
     
+    field_labels = {
+        "full_name": "Full Name",
+        "father_name": "Father's Name",
+        "mother_name": "Mother's Name",
+        "dob": "Date of Birth",
+        "address": "Address",
+        "mobile_no": "Mobile No.",
+        "email": "Email",
+        "pan_number": "PAN Number",
+        "id_number": "ID Number",
+        "account_type": "Account Type",
+        "initial_deposit": "Initial Deposit",
+        "nominee_name": "Nominee Name",
+        "nominee_relation": "Nominee Relation",
+        "applicant_signature": "Applicant Signature",
+        "invoice_number": "Invoice Number",
+        "invoice_date": "Invoice Date",
+        "total_amount": "Total Amount",
+        "vendor_name": "Vendor Name",
+        "primary_subject": "Primary Subject",
+        "location": "Location",
+        "action_detected": "Action Detected",
+        "scene_description": "Scene Description",
+        "document_title": "Document Title",
+    }
+
+    fields_summary = []
+    if fields:
+        for k, v in fields.items():
+            val = v.get("value")
+            if val:
+                label = field_labels.get(k.lower(), k.replace("_", " ").title())
+                fields_summary.append(f"* **{label}**: {val}")
+
+    response = f"Based on the document '{filename}' (Classification: {doc_type}):\n\n"
+    
+    if fields_summary:
+        response += "### Extracted Document Details:\n"
+        response += "\n".join(fields_summary) + "\n\n"
+        
     # Extract paragraphs/sentences containing keywords from query
     import re
     stop_words = {
@@ -251,39 +283,70 @@ def query_chat_assistant(
     }
     
     query_words = [w for w in re.findall(r'[a-zA-Z0-9]+', q_clean) if w not in stop_words and len(w) > 2]
-    matched_paragraphs = []
     
-    if raw_text and query_words:
-        # Split by newlines (paragraphs or lists)
-        paragraphs = [p.strip() for p in raw_text.split("\n") if p.strip()]
-        for p in paragraphs:
-            p_lower = p.lower()
-            matches = sum(1 for w in query_words if w in p_lower)
-            if matches > 0:
-                matched_paragraphs.append((p, matches))
-        # Sort by matches count descending
-        matched_paragraphs.sort(key=lambda x: x[1], reverse=True)
-        
-    response = f"Based on the document '{filename}' (Classification: {doc_type}):\n\n"
-    
-    if matched_paragraphs:
-        # Take up to top 3 matched sentences/paragraphs
-        best_p = [p[0] for p in matched_paragraphs[:3]]
-        context_text = "\n".join(best_p)
-        response += context_text
-    else:
-        # Fallback to key detail fields
-        fields = doc.get("extracted_data", {}).get("fields", {}) if doc.get("extracted_data") else {}
-        fields_list = []
-        for k, v in list(fields.items()):
-            val = v.get("value")
-            if val:
-                fields_list.append(f"**{k.replace('_', ' ').title()}**: {val}")
-        if fields_list:
-            response += "\n".join(fields_list) + "\n\n"
+    # Query word expansion for local search alignment
+    expanded_words = set(query_words)
+    for w in query_words:
+        if w == "birth":
+            expanded_words.add("born")
+        elif w == "born":
+            expanded_words.add("birth")
+        elif w == "childhood":
+            expanded_words.add("child")
+        elif w == "child":
+            expanded_words.add("childhood")
+        elif w == "school":
+            expanded_words.update(["education", "study", "class", "days", "teacher"])
+        elif w == "death":
+            expanded_words.update(["die", "died", "assassinate", "shot"])
+        elif w == "marriage":
+            expanded_words.update(["marry", "married", "wife", "husband"])
+        elif w == "parents":
+            expanded_words.update(["father", "mother"])
             
-        snippet = doc.get("snippet", "").replace("*", "").replace(">", "").replace("`", "").strip()
-        if snippet:
-            response += f"Relevant excerpt:\n> {snippet}"
+    matched_lines = []
+    if raw_text and expanded_words:
+        lines = [line.strip() for line in raw_text.split("\n")]
+        for idx, line in enumerate(lines):
+            if not line:
+                continue
+            line_lower = line.lower()
+            matches = sum(1 for w in expanded_words if w in line_lower)
+            if matches > 0:
+                matched_lines.append((idx, line, matches))
+        # Sort by matches count descending, then by line order ascending
+        matched_lines.sort(key=lambda x: (-x[2], x[0]))
+        
+    if matched_lines:
+        top_idx, top_line, top_score = matched_lines[0]
+        
+        # Check if the highest-matching line looks like a header/section title
+        is_heading = len(top_line) < 80 and (
+            re.match(r'^\d+\.', top_line) or 
+            top_line.isupper() or 
+            not top_line.endswith(('.', '?', '!'))
+        )
+        
+        context_text = ""
+        if is_heading:
+            # Heading/section detected: Extract the header and the next 18 non-empty context lines
+            context_lines = []
+            current_idx = top_idx
+            all_lines = [line.strip() for line in raw_text.split("\n")]
+            while current_idx < len(all_lines) and len(context_lines) < 18:
+                curr_line = all_lines[current_idx].strip()
+                # Skip duplicate header URLs or page indicators
+                if curr_line and not any(skip_term in curr_line.lower() for skip_term in ["mkgandhi.org", "page "]):
+                    context_lines.append(curr_line)
+                current_idx += 1
+            context_text = "\n".join(context_lines)
+        else:
+            # Fallback: take top 3 matched paragraphs/lines
+            best_p = [x[1] for x in matched_lines[:3]]
+            context_text = "\n".join(best_p)
+            
+        if context_text:
+            response += "### Matching Context Excerpts:\n"
+            response += context_text
             
     return {"response": response.strip()}

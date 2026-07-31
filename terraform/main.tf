@@ -117,7 +117,7 @@ resource "aws_iam_role" "eks_cluster" {
       "Principal": {
         "Service": "eks.amazonaws.com"
       },
-      "Action": "sts.AssumeRole"
+      "Action": "sts:AssumeRole"
     }
   ]
 }
@@ -139,5 +139,60 @@ resource "aws_eks_cluster" "docintel_cluster" {
 
   depends_on = [
     aws_iam_role_policy_attachment.eks_cluster_policy
+  ]
+}
+
+# --- IAM ROLE FOR EKS NODE GROUP ---
+resource "aws_iam_role" "node_group" {
+  name = "docintel-node-group-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "ec2.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "node_group_worker" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
+  role       = aws_iam_role.node_group.name
+}
+
+resource "aws_iam_role_policy_attachment" "node_group_cni" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
+  role       = aws_iam_role.node_group.name
+}
+
+resource "aws_iam_role_policy_attachment" "node_group_registry" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+  role       = aws_iam_role.node_group.name
+}
+
+# --- EKS NODE GROUP PROVISIONING ---
+resource "aws_eks_node_group" "docintel_nodes" {
+  cluster_name    = aws_eks_cluster.docintel_cluster.name
+  node_group_name = "docintel-node-group"
+  node_role_arn   = aws_iam_role.node_group.arn
+  subnet_ids      = [aws_subnet.public_1.id, aws_subnet.public_2.id]
+
+  scaling_config {
+    desired_size = 2
+    max_size     = 4
+    min_size     = 1
+  }
+
+  instance_types = ["t3.medium"]
+
+  depends_on = [
+    aws_iam_role_policy_attachment.node_group_worker,
+    aws_iam_role_policy_attachment.node_group_cni,
+    aws_iam_role_policy_attachment.node_group_registry,
   ]
 }

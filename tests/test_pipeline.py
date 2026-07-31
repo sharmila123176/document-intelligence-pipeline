@@ -342,6 +342,122 @@ class TestDocumentIntelligencePipeline(unittest.TestCase):
         db.query(Document).filter(Document.id == "test_chat_doc_123").delete()
         db.commit()
         db.close()
+
+    def test_text_chunking(self):
+        """
+        Tests the RecursiveCharacterTextSplitter and chunk_document_text utilities.
+        """
+        from backend.app.rag.chunking import RecursiveCharacterTextSplitter, chunk_document_text
+
+        text = "Hello World. This is a simple document text to verify the chunking behavior. Let's split it up."
+        
+        # Test basic splitter with small size to force chunking
+        splitter = RecursiveCharacterTextSplitter(chunk_size=30, chunk_overlap=5)
+        chunks = splitter.split_text(text)
+        
+        self.assertTrue(len(chunks) > 1)
+        for chunk in chunks:
+            self.assertTrue(len(chunk) <= 30)
+            
+        # Verify complete document chunking with metadata offsets
+        chunked_docs = chunk_document_text(text, chunk_size=40, chunk_overlap=10)
+        self.assertTrue(len(chunked_docs) > 0)
+        
+        # Reconstruct and ensure we can match segments
+        for item in chunked_docs:
+            idx = item["chunk_index"]
+            chk_text = item["text"]
+            start = item["start_char"]
+            end = item["end_char"]
+            
+            self.assertEqual(text[start:end], chk_text)
+            self.assertEqual(len(chk_text), end - start)
+
+    def test_text_embeddings(self):
+        """
+        Tests local fallback embedding generation and cosine similarity calculations.
+        """
+        from backend.app.rag.embeddings import get_embedding, cosine_similarity
+
+        t1 = "SecureBank account opening form for new users"
+        t2 = "This is a document about opening checking accounts with SecureBank"
+        t3 = "Completely unrelated text about forest animals and trees"
+
+        v1 = get_embedding(t1, dimensions=128)
+        v2 = get_embedding(t2, dimensions=128)
+        v3 = get_embedding(t3, dimensions=128)
+
+        self.assertEqual(len(v1), 128)
+        self.assertEqual(len(v2), 128)
+        self.assertEqual(len(v3), 128)
+
+        # Confirm normalized unit vectors (magnitude ~ 1.0)
+        import math
+        mag1 = math.sqrt(sum(x * x for x in v1))
+        self.assertAlmostEqual(mag1, 1.0, places=4)
+
+        sim_related = cosine_similarity(v1, v2)
+        sim_unrelated = cosine_similarity(v1, v3)
+
+        # Semantically related strings (containing overlaps like SecureBank, account, opening) should have higher similarity
+        self.assertTrue(sim_related > sim_unrelated)
+        self.assertTrue(0.0 <= sim_related <= 1.0)
+        self.assertTrue(0.0 <= sim_unrelated <= 1.0)
+
+    def test_vector_store(self):
+        """
+        Tests document chunk additions, similarity searches, and deletions in SimpleVectorStore.
+        """
+        from backend.app.rag.vector_store import SimpleVectorStore
+        import tempfile
+        import os
+
+        # Use temporary file path for the vector store db
+        with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tmp:
+            tmp_path = tmp.name
+
+        try:
+            store = SimpleVectorStore(storage_path=tmp_path)
+            
+            # Seed mock data
+            doc_id = "test_doc_999"
+            chunks = [
+                {"chunk_index": 0, "text": "This is the first segment of text.", "start_char": 0, "end_char": 34},
+                {"chunk_index": 1, "text": "Second chunk discusses database schemas.", "start_char": 35, "end_char": 75}
+            ]
+            # Custom mock embeddings with 4 dimensions
+            embeddings = [
+                [1.0, 0.0, 0.0, 0.0],  # Chunk 0
+                [0.0, 1.0, 0.0, 0.0]   # Chunk 1
+            ]
+            metadata = {"doc_type": "invoice", "filename": "test.pdf"}
+
+            store.add_chunks(doc_id, chunks, embeddings, metadata)
+
+            # Assert addition
+            self.assertIn(doc_id, store.records)
+            self.assertEqual(len(store.records[doc_id]), 2)
+            
+            # Verify serialization
+            store_loaded = SimpleVectorStore(storage_path=tmp_path)
+            self.assertIn(doc_id, store_loaded.records)
+
+            # Run similarity search matching Chunk 1's embedding
+            query_emb = [0.0, 1.0, 0.0, 0.0]
+            results = store_loaded.similarity_search(query_emb, k=1)
+            
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["chunk_index"], 1)
+            self.assertEqual(results[0]["document_id"], doc_id)
+            self.assertEqual(results[0]["metadata"]["filename"], "test.pdf")
+            self.assertAlmostEqual(results[0]["similarity"], 1.0, places=4)
+
+            # Verify deletion
+            store_loaded.delete_document(doc_id)
+            self.assertNotIn(doc_id, store_loaded.records)
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
  
 if __name__ == "__main__":
     unittest.main()
