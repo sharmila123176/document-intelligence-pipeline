@@ -96,6 +96,35 @@ document-intelligence-pipeline/
 ```
 
 ---
+## Step by Step process
+
+## Step 1: Document Ingestion (API Gateway)
+What happens: The user uploads a file (PDF, PNG, JPG) to the FastAPI backend gateway (main.py).
+Routing: Depending on the file type (e.g., identity card vs. standard report), it gets classified and sent to either an express queue or a default queue managed by Celery & Redis (tasks.py).
+
+## Step 2: Preprocessing & OCR
+Preprocessing: The image is cleaned using OpenCV (deblurring, deskewing) to sharpen text for AI model accuracy.
+Extraction: The system runs bilingual OCR via PaddleOCR (ocr_engine.py) to extract English and Hindi characters side-by-side.
+Layout Mapping: A Layout Segmenter (Surya Layout Analyzer) identifies structural elements like tables, borders, and paragraphs, assigning coordinate bounding boxes to them.
+
+## Step 3: Rules & Validation Evaluation
+What happens: Extracted data goes through the rules_engine.py to check for business rules (e.g., regex matching on Tax/PAN ID formats, total prices parsing to valid numbers).
+Confidence Check: If the validation rules fail, or if the AI model extraction confidence falls below 60%, the file is flagged for manual review.
+
+## Step 4: Human-in-the-Loop (HITL) Canvas Review
+What happens: Flagged documents are loaded in the interactive frontend dashboard (index.htmland app.js).
+Interaction: An operator views the scanned file rendered on an HTML5 canvas alongside the extracted fields. Clicking or hovering over any extracted field instantly highlights its coordinates on the original image, allowing the operator to correct discrepancies.
+
+## Step 5: Webhook Dispatch & Storage
+Data Storage: Data is stored in the database (database.py).
+Secure Delivery: Once finalized (either automatically or via human review), the data is packaged and dispatched to downstream client systems via webhooks with secure HMAC-SHA256 signatures (webhooks.py) to ensure data integrity.
+
+## Step 6: Real-Time Monitoring
+Metrics: Prometheus scrapes system health and processing metrics.
+Visuals: Grafana visualizes statistics like error rates, processing latency, and operator review counts on a dashboard.
+
+
+---
 
 ## Quick Start & Launch Guide
 
@@ -212,59 +241,4 @@ $env:PYTHONPATH="."
 python -m unittest ../tests/test_pipeline.py
 ```
 *Expected Output: All tests run and pass in under 2 seconds.*
-
-## Step by Step process
-
-## Step 1: Document Ingestion (API Gateway)
-What happens: The user uploads a file (PDF, PNG, JPG) to the FastAPI backend gateway (
-
-main.py
-).
-Routing: Depending on the file type (e.g., identity card vs. standard report), it gets classified and sent to either an express queue or a default queue managed by Celery & Redis (
-
-tasks.py
-).
-
-## Step 2: Preprocessing & OCR
-Preprocessing: The image is cleaned using OpenCV (deblurring, deskewing) to sharpen text for AI model accuracy.
-Extraction: The system runs bilingual OCR via PaddleOCR (
-
-ocr_engine.py
-) to extract English and Hindi characters side-by-side.
-Layout Mapping: A Layout Segmenter (Surya Layout Analyzer) identifies structural elements like tables, borders, and paragraphs, assigning coordinate bounding boxes to them.
-
-## Step 3: Rules & Validation Evaluation
-What happens: Extracted data goes through the 
-
-rules_engine.py
- to check for business rules (e.g., regex matching on Tax/PAN ID formats, total prices parsing to valid numbers).
-Confidence Check: If the validation rules fail, or if the AI model extraction confidence falls below 60%, the file is flagged for manual review.
-
-## Step 4: Human-in-the-Loop (HITL) Canvas Review
-What happens: Flagged documents are loaded in the interactive frontend dashboard (
-
-index.html
- and 
-
-app.js
-).
-Interaction: An operator views the scanned file rendered on an HTML5 canvas alongside the extracted fields. Clicking or hovering over any extracted field instantly highlights its coordinates on the original image, allowing the operator to correct discrepancies.
-
-## Step 5: Webhook Dispatch & Storage
-Data Storage: Data is stored in the database (
-
-database.py
-).
-Secure Delivery: Once finalized (either automatically or via human review), the data is packaged and dispatched to downstream client systems via webhooks with secure HMAC-SHA256 signatures (
-
-webhooks.py
-) to ensure data integrity.
-
-## Step 6: Real-Time Monitoring
-Metrics: Prometheus scrapes system health and processing metrics.
-Visuals: Grafana visualizes statistics like error rates, processing latency, and operator review counts on a dashboard.
-
-
----
-
 
