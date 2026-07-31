@@ -19,31 +19,55 @@ Designed to operate seamlessly on resource-constrained systems, the pipeline fea
 
 ## System Architecture
 
-```mermaid
-graph TD
-    A[Scanned PDF / Image / TIFF] --> B[FastAPI Gateway / Ingestion API]
-    B --> C{Validation Check}
-    C -->|Auto-Pass| D[Secure HMAC Webhook Dispatch]
-    C -->|Validation Fail OR Low Confidence| E[Human-in-the-Loop Review Queue]
-    E -->|Manual Correction & Signoff| D
-    
-    subgraph Engine [Document Intelligence Engine]
-        B --> F[Image Deblurring & Deskewing]
-        F --> G[PaddleOCR - Hindi/English Text extraction]
-        G --> H[Surya Layout Analyzer - Tables & Bounding Boxes]
-        H --> C
-    end
-    
-    subgraph Data [Data & Storage]
-        C -.-> I[(SQLite / PostgreSQL)]
-        E -.-> I
-    end
-    
-    subgraph Observability [Real-Time Monitoring]
-        B -.-> J[Prometheus Metrics]
-        J -.-> K[Grafana Analytics Dashboard]
-    end
-```
+ 
+```                           USER
+                             │
+                             ▼
+                  Upload PDF / Image / TIFF
+                             │
+                             ▼
+                  FastAPI Ingestion API
+                             │
+                             ▼
+               Image Preprocessing (OpenCV)
+      (Deblur • Deskew • Denoise • Threshold)
+                             │
+                             ▼
+            PaddleOCR (English + Hindi OCR)
+                             │
+                             ▼
+             Surya Layout Analysis Engine
+      (Tables • Paragraphs • Bounding Boxes)
+                             │
+                             ▼
+                 Schema Validation (Cerberus)
+                             │
+              ┌──────────────┴──────────────┐
+              │                             │
+              ▼                             ▼
+      Validation Passed            Validation Failed
+              │                             │
+              ▼                             ▼
+      Store Results in DB          Human Review Queue
+              │                             │
+              └──────────────┬──────────────┘
+                             ▼
+                  Reviewer Approval
+                             │
+                             ▼
+             Secure HMAC Webhook Dispatch
+                             │
+                             ▼
+                  External Business System
+
+────────────────────────────────────────────────────────────
+
+            Monitoring & Observability
+
+        Prometheus ─────────► Grafana Dashboard
+                 ▲
+                 │
+        FastAPI + OCR + Database Metrics
 
 ---
 
