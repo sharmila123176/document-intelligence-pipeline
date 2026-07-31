@@ -5,7 +5,7 @@ Designed to operate seamlessly on resource-constrained systems, the pipeline fea
 
 ---
 
-## 🌟 Key Features
+##  Key Features
 
 * **Ingestion Gateway**: Robust REST APIs supporting multi-format ingestion (PDF, PNG, JPEG, TIFF).
 * **Bilingual Layout & Text OCR**: Custom CPU-optimized OCR engines capable of parsing mixed English and Devanagari (Hindi) scripts side-by-side.
@@ -17,7 +17,7 @@ Designed to operate seamlessly on resource-constrained systems, the pipeline fea
 
 ---
 
-## 🏗️ System Architecture
+## System Architecture
 
 ```mermaid
 graph TD
@@ -97,7 +97,7 @@ document-intelligence-pipeline/
 
 ---
 
-## 🚀 Quick Start & Launch Guide
+## Quick Start & Launch Guide
 
 Depending on your local system's resources, you can launch the pipeline using either **Local Quickstart Mode** (fast, zero-overhead SQLite, Celery in-process) or **Docker Compose Mode** (full production stack with Celery workers, Redis, PostgreSQL, Prometheus, and Grafana).
 
@@ -203,7 +203,7 @@ This checklist guarantees a flawless live demonstration of your pipeline in fron
 
 ---
 
-## 🧪 Running Automated Unit Tests
+## Running Automated Unit Tests
 To verify the system's integration stability, you can execute the mock integration test suite:
 ```powershell
 cd backend
@@ -213,53 +213,58 @@ python -m unittest ../tests/test_pipeline.py
 ```
 *Expected Output: All tests run and pass in under 2 seconds.*
 
+## Step by Step process
+
+## Step 1: Document Ingestion (API Gateway)
+What happens: The user uploads a file (PDF, PNG, JPG) to the FastAPI backend gateway (
+
+main.py
+).
+Routing: Depending on the file type (e.g., identity card vs. standard report), it gets classified and sent to either an express queue or a default queue managed by Celery & Redis (
+
+tasks.py
+).
+
+## Step 2: Preprocessing & OCR
+Preprocessing: The image is cleaned using OpenCV (deblurring, deskewing) to sharpen text for AI model accuracy.
+Extraction: The system runs bilingual OCR via PaddleOCR (
+
+ocr_engine.py
+) to extract English and Hindi characters side-by-side.
+Layout Mapping: A Layout Segmenter (Surya Layout Analyzer) identifies structural elements like tables, borders, and paragraphs, assigning coordinate bounding boxes to them.
+
+## Step 3: Rules & Validation Evaluation
+What happens: Extracted data goes through the 
+
+rules_engine.py
+ to check for business rules (e.g., regex matching on Tax/PAN ID formats, total prices parsing to valid numbers).
+Confidence Check: If the validation rules fail, or if the AI model extraction confidence falls below 60%, the file is flagged for manual review.
+
+## Step 4: Human-in-the-Loop (HITL) Canvas Review
+What happens: Flagged documents are loaded in the interactive frontend dashboard (
+
+index.html
+ and 
+
+app.js
+).
+Interaction: An operator views the scanned file rendered on an HTML5 canvas alongside the extracted fields. Clicking or hovering over any extracted field instantly highlights its coordinates on the original image, allowing the operator to correct discrepancies.
+
+## Step 5: Webhook Dispatch & Storage
+Data Storage: Data is stored in the database (
+
+database.py
+).
+Secure Delivery: Once finalized (either automatically or via human review), the data is packaged and dispatched to downstream client systems via webhooks with secure HMAC-SHA256 signatures (
+
+webhooks.py
+) to ensure data integrity.
+
+## Step 6: Real-Time Monitoring
+Metrics: Prometheus scrapes system health and processing metrics.
+Visuals: Grafana visualizes statistics like error rates, processing latency, and operator review counts on a dashboard.
+
+
 ---
 
-## 🔌 API Routes Reference
-
-Below is a complete catalog of the API endpoints available in the Document Intelligence Pipeline backend:
-
-### 🔑 Authentication Endpoints
-| Method | Endpoint | Description | Auth Required |
-|:---|:---|:---|:---:|
-| `POST` | `/api/auth/register` | Register a new reviewer account | No |
-| `POST` | `/api/auth/login` | Authenticate reviewer & retrieve Bearer token | No |
-| `POST` | `/api/auth/logout` | Destroy active session token | Yes |
-| `GET` | `/api/auth/me` | Retrieve profile of currently authenticated user | Yes |
-
-### 📄 Document Ingestion & Management
-| Method | Endpoint | Description | Auth Required |
-|:---|:---|:---|:---:|
-| `POST` | `/api/documents/upload` | Upload multiple files (PDF/PNG/JPEG/TIFF). Dynamic routing to priority/default queues | Yes |
-| `GET` | `/api/documents` | Retrieve list of all documents (filter by `status` or `doc_type`) | Yes |
-| `GET` | `/api/documents/search` | Full-text query matching across files (uses query parameter `q`) | Yes |
-| `GET` | `/api/documents/{doc_id}` | Retrieve details, layout metadata, extraction fields & logs | Yes |
-| `GET` | `/api/documents/{doc_id}/file` | Fetch document image/file (renders PDF page 1, auto-serves deblurred image if generated) | Session token / Bearer |
-| `POST` | `/api/documents/{doc_id}/review` | Submit human correction changes & bypass schema validations | Yes |
-
-### 🛠️ Schema Validation & Webhooks
-| Method | Endpoint | Description | Auth Required |
-|:---|:---|:---|:---:|
-| `GET` | `/api/rules` | Fetch all active document validation rules | Yes |
-| `POST` | `/api/rules` | Add or update a Cerberus-based validation schema | Yes |
-| `GET` | `/api/webhooks` | Fetch list of active webhook dispatch targets | Yes |
-| `POST` | `/api/webhooks` | Create a new active webhook endpoint with HMAC secret mapping | Yes |
-
-### 📊 Observability, Export & Dashboard
-| Method | Endpoint | Description | Auth Required |
-|:---|:---|:---|:---:|
-| `GET` | `/api/dashboard/stats` | Retrieve live system-wide KPIs, throughput charts & accuracy rates | Yes |
-| `GET` | `/api/documents/{doc_id}/export/json` | Export finalized extraction data as structured JSON | Yes |
-| `GET` | `/api/documents/{doc_id}/export/csv` | Export finalized extraction data as a CSV stream | Yes |
-| `GET` | `/metrics` | Exposes Prometheus-compatible scraper metrics | No |
-| `GET` | `/api/status` | Quick healthcheck endpoint for pipeline online state | No |
-
-### 💬 Conversational RAG (AI Chat)
-| Method | Endpoint | Description | Auth Required |
-|:---|:---|:---|:---:|
-| `GET` | `/api/chat` | Retrieve the status of the Chat Assistant service | No |
-| `POST` | `/api/chat` | Submit natural language query to ask questions of ingested document contents | Yes |
-
-> [!NOTE]
-> All authenticated endpoints require the `Authorization` header with format `Bearer <token>` or a query parameter `token=<token>` (specifically for image sources inside standard HTML `<img>` elements).
 
