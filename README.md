@@ -20,7 +20,9 @@ Designed to operate seamlessly on resource-constrained systems, the pipeline fea
 ## System Architecture
 
  
-```                           USER
+```
+                           USER
+
                              │
                              ▼
                   Upload PDF / Image / TIFF
@@ -64,12 +66,13 @@ Designed to operate seamlessly on resource-constrained systems, the pipeline fea
 
             Monitoring & Observability
 
-        Prometheus ─────────► Grafana Dashboard
-                 ▲
-                 │
-        FastAPI + OCR + Database Metrics
+         Prometheus ─────────► Grafana Dashboard
+                       ▲
+                       │
+           FastAPI + OCR + Database Metrics
 
 ---
+
 
 ## 📂 Project Directory Structure
 
